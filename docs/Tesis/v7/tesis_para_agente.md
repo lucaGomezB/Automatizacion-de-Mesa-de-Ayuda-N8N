@@ -742,7 +742,7 @@ Wiggins, A. (2017). *The twelve-factor app* \[Manifiesto de arquitectura de soft
 
 Wilson, E. B. (1927). Probable inference, the law of succession, and statistical inference. *Journal of the American Statistical Association, 22*(158), 209--212. [https://doi.org/10.1080/01621459.1927.10502953]{.underline}
 
-Gómez, L., Bustos, C., & Sevilla, G. (2026). *Automatización de Mesa de Ayuda N8N* (Versión 1.0.0) \[Software de computadora\]. GitHub. [[https://github.com/lucaGomezB/Automatizacion-de-Mesa-de-Ayuda-N8N-]{.underline}](https://github.com/lucaGomezB/Automatizacion-de-Mesa-de-Ayuda-N8N-)
+Gómez, L., Bustos, C., & Sevilla, G. (2026). *Automatización de Mesa de Ayuda N8N* (Versión 1.0.0) \[Software de computadora\]. GitHub. [[https://github.com/lucaGomezB/Automatizacion-de-Mesa-de-Ayuda-N8N]{.underline}](https://github.com/lucaGomezB/Automatizacion-de-Mesa-de-Ayuda-N8N)
 
 # 13. Anexos
 

@@ -1,29 +1,29 @@
-# Automatizacion-de-Mesa-de-Ayuda-N8N-
+# Automatizacion-de-Mesa-de-Ayuda-N8N
 
 [![CI](https://github.com/lucaGomezB/Automatizacion-de-Mesa-de-Ayuda-N8N/actions/workflows/ci.yml/badge.svg)](https://github.com/lucaGomezB/Automatizacion-de-Mesa-de-Ayuda-N8N/actions/workflows/ci.yml)
 
-En este proyecto se busca una forma eficiente de facilitar el trabajo de la Mesa de Ayuda de cualquier empresa haciendo uso una automatizacion N8N
+Automated help-desk incident registration for a medium-sized services organization. Incidents arrive through three parallel channels — email (IMAP), a web form (React), and phone calls (Twilio with automatic transcription) — and converge, via a self-hosted N8N orchestration workflow, into a FastAPI backend that classifies each case with a hybrid pipeline (deterministic rules → Gemini 3.6 Flash → fallback) into five canonical service sectors and persists it in PostgreSQL with full decision traceability. Low-confidence cases (Gemini confidence below 0.70, the fallback stage, or an unidentified reporter) are routed to a human review queue, and personal data is pseudonymized before reaching the LLM (Argentina's data protection law, Ley 25.326). The whole system ships as a self-contained Docker Compose stack behind a TLS reverse proxy.
 
-**Release de la tesis**: documento `v1.6.6`; PDF compilado en [`docs/Tesis/tesis_ultima_version.pdf`](docs/Tesis/tesis_ultima_version.pdf); tag `v1.6.6`.
+**Thesis release**: document `v1.6.6`; PDF compiled at [`docs/Tesis/tesis_ultima_version.pdf`](docs/Tesis/tesis_ultima_version.pdf); tag `v1.6.6`.
 
 ---
 
-## Despliegue local
+## Local deployment
 
-> Tiempo estimado desde un clon limpio: **menos de 15 minutos**.
+> Estimated time from a clean clone: **under 15 minutes**.
 >
-> Para procedimientos detallados (backup, monitoreo, actualizaciones), ver
+> For detailed procedures (backup, monitoring, updates), see
 > [`docs/operational-guide.md`](docs/operational-guide.md).
-> Para resolver problemas frecuentes, ver
+> For troubleshooting common issues, see
 > [`docs/troubleshooting.md`](docs/troubleshooting.md).
 
-### Primera ejecucion
+### First run
 
-El stack es autocontenido: no modifica la configuracion del sistema anfitrion
-(no toca `/etc/hosts` ni el DNS, no requiere `sudo`) y genera solo los
-certificados TLS de desarrollo cuando faltan.
+The stack is self-contained: it does not modify the host system configuration
+(it does not touch `/etc/hosts` or DNS, it does not require `sudo`) and it only
+generates development TLS certificates when they are missing.
 
-Un clon limpio se levanta con **un solo comando**:
+A clean clone is brought up with **a single command**:
 
 ```bash
 bash scripts/up.sh        # Linux / macOS
@@ -34,52 +34,53 @@ bash scripts/up.sh        # Linux / macOS
 ```
 
 ```bash
-make up                   # alternativa si tenes make instalado (incluye el tunel ngrok)
+make up                   # alternative if you have make installed (includes the ngrok tunnel)
 ```
 
-Antes de ejecutarlo, prepara **una sola vez** `App/Backend/.env`:
+Before running it, prepare `App/Backend/.env` **once**:
 
-1. Copiar la plantilla:
+1. Copy the template:
    ```bash
    cp App/Backend/.env.example App/Backend/.env
    ```
    Windows (PowerShell): `Copy-Item App\Backend\.env.example App\Backend\.env`
-2. Generar y pegar los tres secretos locales:
+2. Generate and paste the three local secrets:
    ```bash
    python -c "import secrets; print(secrets.token_urlsafe(32))"                             # JWT_SECRET_KEY
    python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())" # PSEUDONYMIZATION_ENCRYPTION_KEY
    python -c "import secrets; print(secrets.token_hex(32))"                                 # COST_GUARD_CALLER_HMAC_KEY
    ```
-3. Obtener una `GEMINI_API_KEY` en https://aistudio.google.com/apikey y pegarla.
-4. Volver a ejecutar el comando del inicio.
+3. Obtain a `GEMINI_API_KEY` at https://aistudio.google.com/apikey and paste it.
+4. Re-run the command from the start.
 
-Si falta el `.env` o alguno de esos secretos, el comando lo indica con los pasos
-exactos y **no levanta ningun servicio**.
+If the `.env` or one of those secrets is missing, the command indicates the
+exact steps and **does not start any service**.
 
-> **Sobre el `.env` de la raiz (postgres del stack)**: ademas de
-> `App/Backend/.env`, el stack core interpola `POSTGRES_USER`,
-> `POSTGRES_PASSWORD` y `POSTGRES_DB` desde el `.env` de la RAIZ del repo (con
-> defaults `mesa` / `mesa_local_dev` / `mesa_de_ayuda`). Ese archivo es opcional
-> en un arranque limpio, pero su valor importa cuando el volumen
-> `mesa_local_postgres_data` **ya existe**: el nombre de proyecto de compose esta
-> fijado a `mesa_local`, y un volumen reutilizado conserva la password con la que
-> se inicializo (las variables `POSTGRES_*` solo aplican en la primera
-> inicializacion). Un clon nuevo que no defina la MISMA `POSTGRES_PASSWORD` en el
-> `.env` de la raiz fallara al autenticar y el backend quedara `unhealthy`. Para
-> continuar un entorno existente, copia el `.env` de la raiz del entorno original
-> o define ahi la password original. Para partir de cero,
-> `docker compose down -v` recrea los volumenes y **borra los datos de la base**.
+> **About the root `.env` (the stack's postgres)**: in addition to
+> `App/Backend/.env`, the core stack interpolates `POSTGRES_USER`,
+> `POSTGRES_PASSWORD` and `POSTGRES_DB` from the `.env` at the ROOT of the repo
+> (with defaults `mesa` / `mesa_local_dev` / `mesa_de_ayuda`). That file is
+> optional on a clean startup, but its value matters when the
+> `mesa_local_postgres_data` volume **already exists**: the compose project name
+> is fixed to `mesa_local`, and a reused volume keeps the password with which it
+> was initialized (the `POSTGRES_*` variables only apply on first
+> initialization). A new clone that does not define the SAME `POSTGRES_PASSWORD`
+> in the root `.env` will fail to authenticate and the backend will be
+> `unhealthy`. To continue an existing environment, copy the root `.env` of the
+> original environment or define the original password there. To start from
+> scratch, `docker compose down -v` recreates the volumes and **deletes the
+> database data**.
 
-### Prerrequisitos
+### Prerequisites
 
-- **Docker Engine 24+** y **Docker Compose v2** (plugin integrado en Docker Desktop)
+- **Docker Engine 24+** and **Docker Compose v2** (plugin integrated into Docker Desktop)
 - **Git 2.x**
-- **Python 3** con **PyYAML** (lo necesita el preflight de costo que ejecutan `scripts/up.sh` / `scripts/up.ps1`; ver nota abajo)
-- **OpenSSL** (para generar los certificados TLS de desarrollo)
-- **curl** (para las verificaciones de salud por HTTPS)
-- **make** (opcional, solo como alias de conveniencia)
+- **Python 3** with **PyYAML** (needed by the cost preflight run by `scripts/up.sh` / `scripts/up.ps1`; see note below)
+- **OpenSSL** (to generate the development TLS certificates)
+- **curl** (for the HTTPS health checks)
+- **make** (optional, only as a convenience alias)
 
-Verificar:
+Verify:
 ```bash
 docker --version
 docker compose version
@@ -87,146 +88,148 @@ python3 --version
 python3 -c "import yaml; print('PyYAML', yaml.__version__)"
 openssl version
 curl --version
-make --version   # opcional
+make --version   # optional
 ```
 
-> **Nota sobre Windows**: si `openssl` no esta disponible en el PATH, Git for Windows lo incluye en `C:\Program Files\Git\usr\bin\`. El script `openssl\generate-certs.ps1` lo detecta automaticamente.
+> **Note on Windows**: if `openssl` is not available on the PATH, Git for Windows includes it in `C:\Program Files\Git\usr\bin\`. The script `openssl\generate-certs.ps1` detects it automatically.
 
-> **Nota sobre Python y el preflight de costo**: el camino recomendado (`scripts/up.sh` / `scripts/up.ps1`) ejecuta `scripts/preflight/cost_readiness.py` con el Python del host, y ese script importa `PyYAML`. Si falta, el preflight devuelve FAIL y **no se levanta ningun servicio**. Instalar las dependencias del preflight con `pip install -r scripts/preflight/requirements.txt` (usar un virtualenv si el sistema lo exige). Alternativas que no requieren el Python del host: saltear el preflight con `UP_SKIP_COST_PREFLIGHT=1`, o usar el camino manual (`bash openssl/generate-certs.sh` y luego `docker compose up -d`).
+> **Note on Python and the cost preflight**: the recommended path (`scripts/up.sh` / `scripts/up.ps1`) runs `scripts/preflight/cost_readiness.py` with the host Python, and that script imports `PyYAML`. If it is missing, the preflight returns FAIL and **no service is started**. Install the preflight dependencies with `pip install -r scripts/preflight/requirements.txt` (use a virtualenv if the system requires it). Alternatives that do not require the host Python: skip the preflight with `UP_SKIP_COST_PREFLIGHT=1`, or use the manual path (`bash openssl/generate-certs.sh` and then `docker compose up -d`).
 
-### Camino recomendado: un solo comando
+### Recommended path: a single command
 
-El comando unico verifica el entorno, genera los certificados TLS si faltan,
-levanta el stack con `docker compose up -d --build`, espera a que los servicios
-queden sanos y valida los endpoints de salud por HTTPS. Falla de forma explicita
-si `App/Backend/.env` no existe o si `GEMINI_API_KEY`,
-`PSEUDONYMIZATION_ENCRYPTION_KEY`, `JWT_SECRET_KEY` o `COST_GUARD_CALLER_HMAC_KEY`
-estan ausentes, vacias o conservan los placeholders de la plantilla.
+The single command verifies the environment, generates the TLS certificates if
+missing, brings up the stack with `docker compose up -d --build`, waits for the
+services to become healthy, and validates the health endpoints over HTTPS. It
+fails explicitly if `App/Backend/.env` does not exist or if `GEMINI_API_KEY`,
+`PSEUDONYMIZATION_ENCRYPTION_KEY`, `JWT_SECRET_KEY` or `COST_GUARD_CALLER_HMAC_KEY`
+are absent, empty, or still hold the template placeholders.
 
-Antes de tocar Docker, el comando unico ejecuta un preflight de costo: si el
-preflight falla, el arranque se bloquea y no se levanta ningun servicio. El bypass
-explicito es `UP_SKIP_COST_PREFLIGHT=1`; al usarlo, el arranque continua pero
-imprime una advertencia audible. Es una excepcion deliberada, no el camino normal.
+Before touching Docker, the single command runs a cost preflight: if the
+preflight fails, startup is blocked and no service is started. The explicit
+bypass is `UP_SKIP_COST_PREFLIGHT=1`; when used, startup continues but prints a
+noticeable warning. It is a deliberate exception, not the normal path.
 
 **Linux / macOS:**
 ```bash
 bash scripts/up.sh
-# Alternativa con make (incluye el tunel ngrok; `make up-core` = stack solo):
+# Alternative with make (includes the ngrok tunnel; `make up-core` = stack only):
 make up
 ```
 
 **Windows (PowerShell):**
 ```powershell
 .\scripts\up.ps1
-# Alternativa con make (incluye el tunel ngrok; `make up-core` = stack solo):
+# Alternative with make (includes the ngrok tunnel; `make up-core` = stack only):
 make up
 ```
 
-`make` es opcional: los scripts pareados son la fuente de verdad y se pueden
-ejecutar directamente. En Windows, para obtener `make` usar
-`choco install make` (requiere Chocolatey); si no se desea instalar `make`,
-ejecutar `.\scripts\up.ps1` directamente.
+`make` is optional: the paired scripts are the source of truth and can be run
+directly. On Windows, to obtain `make` use `choco install make` (requires
+Chocolatey); if you do not want to install `make`, run `.\scripts\up.ps1`
+directly.
 
-#### Targets de make
+#### Make targets
 
-`make` es un atajo sobre los mismos scripts y comandos de Docker:
+`make` is a shortcut over the same scripts and Docker commands:
 
-| Target | Que hace |
-|--------|----------|
-| `make up` | Levanta el stack completo **incluyendo el tunel ngrok** (`scripts/up.sh` + `docker compose --profile tunnel up -d ngrok`). Requiere `NGROK_AUTHTOKEN` en el `.env` de la raiz. |
-| `make up-core` | Levanta solo el stack (los 6 servicios), sin tunel. Equivale a `bash scripts/up.sh`. |
-| `make tunnel` | Levanta solo el contenedor ngrok; el stack debe estar arriba. |
-| `make down` | Detiene y remueve el stack **incluyendo ngrok** (`docker compose --profile tunnel down`); los volumenes persisten. |
-| `make ps` | Estado y salud de los servicios. |
-| `make logs` | Sigue los logs de todos los servicios (`-f`). |
-| `make health` | Consulta los endpoints de salud por HTTPS. |
-| `make preflight` | Preflight de costo (read-only, sin Docker ni red). |
-| `make dry-run` / `make dry-run-email` | Harness de dry-run local (ver `docs/dry-run-harness.md`). |
+| Target | What it does |
+|--------|--------------|
+| `make up` | Brings up the full stack **including the ngrok tunnel** (`scripts/up.sh` + `docker compose --profile tunnel up -d ngrok`). Requires `NGROK_AUTHTOKEN` in the root `.env`. |
+| `make up-core` | Brings up only the stack (the 6 services), without tunnel. Equivalent to `bash scripts/up.sh`. |
+| `make tunnel` | Brings up only the ngrok container; the stack must be up. |
+| `make down` | Stops and removes the stack **including ngrok** (`docker compose --profile tunnel down`); the volumes persist. |
+| `make ps` | Status and health of the services. |
+| `make logs` | Follows the logs of all services (`-f`). |
+| `make health` | Queries the health endpoints over HTTPS. |
+| `make preflight` | Cost preflight (read-only, no Docker or network). |
+| `make dry-run` / `make dry-run-email` | Local dry-run harness (see `docs/dry-run-harness.md`). |
 
-> El tunel ngrok **publica el stack a internet** a traves del dominio reservado de
-> ngrok, por eso el compose lo gatea en el profile `tunnel`. `make up` lo incluye
-> por comodidad; si no queres exponer el stack, usa `make up-core`. El token se
-> define en `NGROK_AUTHTOKEN` del `.env` de la raiz (ver `.env.example`).
+> The ngrok tunnel **publishes the stack to the internet** through ngrok's
+> reserved domain, which is why compose gates it behind the `tunnel` profile.
+> `make up` includes it for convenience; if you do not want to expose the
+> stack, use `make up-core`. The token is defined in `NGROK_AUTHTOKEN` of the
+> root `.env` (see `.env.example`).
 
-Al finalizar, el comando imprime las URLs de acceso y recuerda importar
-`n8n/workflow.json` y configurar sus credenciales en N8N (IMAP, SMTP, login de
-operador y secreto del webhook telefonico) de forma manual. La importacion del workflow NO es automatica.
+When finished, the command prints the access URLs and reminds you to manually
+import `n8n/workflow.json` and configure its credentials in N8N (IMAP, SMTP,
+operator login and the phone webhook secret). The workflow import is NOT
+automatic.
 
-Los pasos siguientes describen el camino manual equivalente.
+The following steps describe the equivalent manual path.
 
-### 1. Clonar y configurar el hook anti-secretos
+### 1. Clone and configure the anti-secrets hook
 
 ```bash
 git clone https://github.com/lucaGomezB/Automatizacion-de-Mesa-de-Ayuda-N8N.git
 cd Automatizacion-de-Mesa-de-Ayuda-N8N
 
-# Activar el hook pre-commit que bloquea commits con credenciales (obligatorio)
+# Activate the pre-commit hook that blocks commits with credentials (required)
 git config core.hooksPath .githooks
 ```
 
-### 2. Configurar las variables de entorno
+### 2. Configure the environment variables
 
 ```bash
 cp App/Backend/.env.example App/Backend/.env
 ```
 
-Editar `App/Backend/.env` y completar:
+Edit `App/Backend/.env` and fill in:
 
-| Variable                          | Descripción |
+| Variable                          | Description |
 |-----------------------------------|-------------|
-| `GEMINI_API_KEY`                  | Clave de Google Gemini (obtener en [aistudio.google.com](https://aistudio.google.com/app/apikey)) |
-| `PSEUDONYMIZATION_ENCRYPTION_KEY` | Clave Fernet de 32 bytes en base64url (generar con `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`) |
-| `JWT_SECRET_KEY`                  | Clave de firma HS256 de los tokens JWT (generar con `python -c "import secrets; print(secrets.token_urlsafe(32))"`) |
-| `COST_GUARD_CALLER_HMAC_KEY`      | Clave dedicada OBLIGATORIA (sin default) para derivar el identificador de origen no reversible de los eventos de la guarda de costo; independiente de la clave Fernet (generar con `python -c "import secrets; print(secrets.token_hex(32))"`). Si falta, el backend no arranca (`ValidationError`) |
-| `DATABASE_URL`                    | Ya configurada en `.env.example` para el compose; no cambiar el host |
-| `COST_GUARD_SHARED_SECRET`        | Secreto compartido OBLIGATORIO del endpoint de reserva que consume n8n (`POST /api/v1/cost-guard/reserve`). Se envía en el header `X-Cost-Guard-Secret`; nunca por query string. En el stack Docker la fuente única es el `.env` de la raíz (docker-compose lo inyecta en backend y n8n). Si queda vacío, el endpoint responde HTTP 401 y el arranque advierte `cost_guard_secret_missing` |
+| `GEMINI_API_KEY`                  | Google Gemini key (obtain at [aistudio.google.com](https://aistudio.google.com/app/apikey)) |
+| `PSEUDONYMIZATION_ENCRYPTION_KEY` | Fernet 32-byte key in base64url (generate with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`) |
+| `JWT_SECRET_KEY`                  | HS256 signing key for the JWT tokens (generate with `python -c "import secrets; print(secrets.token_urlsafe(32))"`) |
+| `COST_GUARD_CALLER_HMAC_KEY`      | Dedicated REQUIRED key (no default) to derive the non-reversible source identifier of the cost guard events; independent of the Fernet key (generate with `python -c "import secrets; print(secrets.token_hex(32))"`). If missing, the backend does not start (`ValidationError`) |
+| `DATABASE_URL`                    | Already configured in `.env.example` for compose; do not change the host |
+| `COST_GUARD_SHARED_SECRET`        | REQUIRED shared secret of the reserve endpoint that n8n consumes (`POST /api/v1/cost-guard/reserve`). It is sent in the `X-Cost-Guard-Secret` header; never over the query string. In the Docker stack the single source is the root `.env` (docker-compose injects it into backend and n8n). If it is empty, the endpoint responds HTTP 401 and startup warns `cost_guard_secret_missing` |
 
-La guarda de costo en runtime viene **habilitada por defecto** con un default conservador. Todas
-sus variables son opcionales y se sobrescriben por `.env`:
+The runtime cost guard comes **enabled by default** with a conservative default. All
+its variables are optional and are overridden via `.env`:
 
-| Variable                                    | Default     | Descripción |
+| Variable                                    | Default     | Description |
 |---------------------------------------------|-------------|-------------|
-| `COST_GUARD_ENABLED`                        | `true`      | Habilita el enforcement del gasto pago |
-| `COST_GUARD_BUDGET_USD`                     | `10.0`      | Bolsa GLOBAL compartida por ventana (USD) |
-| `COST_GUARD_BUDGET_WINDOW_SECONDS`          | `604800`    | Ventana del presupuesto (7 días) |
-| `COST_GUARD_UNIT_COST_BACKEND_GEMINI_USD`   | `0.0005`    | Costo unitario ESTIMADO por incidente (Gemini backend) |
-| `COST_GUARD_UNIT_COST_N8N_GEMINI_USD`       | `0.0015`    | Costo unitario ESTIMADO por ejecución (AI Agent de n8n) |
-| `COST_GUARD_UNIT_COST_TWILIO_TRANSCRIPTION_USD` | `0.0075` | Costo unitario ESTIMADO por llamada (admisión de voz pre-llamada de Twilio; el STT se cobra aparte) |
-| `COST_GUARD_UNIT_COST_BACKEND_STT_USD`     | `0.0038`    | Costo unitario ESTIMADO por llamada (STT del backend, `gemini-3.5-transcribe`) |
-| `COST_GUARD_RATE_LIMIT_CALLS`               | `30`        | Límite de llamadas pagas por ventana (global) |
-| `COST_GUARD_RATE_WINDOW_SECONDS`            | `3600`      | Ventana del rate global |
-| `COST_GUARD_CALLER_RATE_LIMIT_CALLS`        | `3`         | Límite de llamadas pagas por número de origen |
-| `COST_GUARD_CALLER_RATE_WINDOW_SECONDS`     | `3600`      | Ventana del rate por origen |
-| `COST_GUARD_DEGRADATION_POLICY`             | `deterministic_review` | `deterministic_review` o `hard_block` |
-| `COST_GUARD_STORE_FAILURE_POLICY`           | `fail_closed` | `fail_closed` o `fail_open`. `fail_open` permite la llamada paga sin tope cuando el almacén cae: usar solo de forma deliberada. Cualquier valor distinto de `fail_open` se trata como `fail_closed` |
-| `COST_GUARD_ALERT_ENABLED`                  | `true`      | Notificación externa adicional (webhook N8N) del fail-closed. El evento estructurado `cost_guard_store_unavailable` se emite SIEMPRE |
-| `COST_GUARD_SHARED_SECRET`                  | (vacío)     | Secreto compartido OBLIGATORIO del endpoint de reserva de n8n (header `X-Cost-Guard-Secret`). Vacío = endpoint cerrado (HTTP 401) y advertencia al arrancar. Fuente única en Docker: `.env` de la raíz |
-| `TWILIO_AUTH_TOKEN`                         | (vacío)     | Auth token de Twilio. Con token se exige `X-Twilio-Signature` (HMAC-SHA1) en el webhook de voz; sin token el webhook responde 401 (fail-closed) y el arranque advierte `cost_guard_twilio_token_missing`. Cargar el valor real al activar el canal |
+| `COST_GUARD_ENABLED`                        | `true`      | Enables paid-spend enforcement |
+| `COST_GUARD_BUDGET_USD`                     | `10.0`      | GLOBAL shared budget per window (USD) |
+| `COST_GUARD_BUDGET_WINDOW_SECONDS`          | `604800`    | Budget window (7 days) |
+| `COST_GUARD_UNIT_COST_BACKEND_GEMINI_USD`   | `0.0005`    | ESTIMATED unit cost per incident (Gemini backend) |
+| `COST_GUARD_UNIT_COST_N8N_GEMINI_USD`       | `0.0015`    | ESTIMATED unit cost per execution (n8n AI Agent) |
+| `COST_GUARD_UNIT_COST_TWILIO_TRANSCRIPTION_USD` | `0.0075` | ESTIMATED unit cost per call (Twilio pre-call voice admission; STT is billed separately) |
+| `COST_GUARD_UNIT_COST_BACKEND_STT_USD`     | `0.0038`    | ESTIMATED unit cost per call (backend STT, `gemini-3.5-transcribe`) |
+| `COST_GUARD_RATE_LIMIT_CALLS`               | `30`        | Paid-call limit per window (global) |
+| `COST_GUARD_RATE_WINDOW_SECONDS`            | `3600`      | Global rate window |
+| `COST_GUARD_CALLER_RATE_LIMIT_CALLS`        | `3`         | Paid-call limit per source number |
+| `COST_GUARD_CALLER_RATE_WINDOW_SECONDS`     | `3600`      | Per-source rate window |
+| `COST_GUARD_DEGRADATION_POLICY`             | `deterministic_review` | `deterministic_review` or `hard_block` |
+| `COST_GUARD_STORE_FAILURE_POLICY`           | `fail_closed` | `fail_closed` or `fail_open`. `fail_open` allows the paid call without a cap when the store goes down: use only deliberately. Any value other than `fail_open` is treated as `fail_closed` |
+| `COST_GUARD_ALERT_ENABLED`                  | `true`      | Additional external notification (N8N webhook) of the fail-closed. The structured `cost_guard_store_unavailable` event is ALWAYS emitted |
+| `TWILIO_AUTH_TOKEN`                         | (empty)     | Twilio auth token. With the token, `X-Twilio-Signature` (HMAC-SHA1) is required on the voice webhook; without the token the webhook responds 401 (fail-closed) and startup warns `cost_guard_twilio_token_missing`. Load the real value when activating the channel |
 
-> Los costos unitarios son ESTIMACIONES configurables, no contabilidad exacta: acotan el gasto con
-> un tope determinista y se ajustan por `.env`. El detalle operativo está en
+> The unit costs are configurable ESTIMATES, not exact accounting: they bound the spend with
+> a deterministic cap and are tuned via `.env`. The operational detail is in
 > [`docs/operational-guide.md`](docs/operational-guide.md).
 >
-> **Detrás del proxy Nginx (stack Docker)**: el backend confía en `X-Forwarded-Proto` del proxy
-> (`FORWARDED_ALLOW_IPS`, default `*` en `docker-compose.yml`) para reconstruir la URL pública
-> `https://…` sobre la que Twilio calcula `X-Twilio-Signature`. Es seguro porque el puerto 8000 no
-> se publica al host y Nginx sobreescribe el header. Al cargar `TWILIO_AUTH_TOKEN`, la URL pública
-> configurada en Twilio debe coincidir exactamente con
-> `https://<host>/api/v1/cost-guard/twilio/voice` (ver `docs/operational-guide.md` §11.6).
+> **Behind the Nginx proxy (Docker stack)**: the backend trusts `X-Forwarded-Proto` from the proxy
+> (`FORWARDED_ALLOW_IPS`, default `*` in `docker-compose.yml`) to rebuild the public URL
+> `https://…` over which Twilio computes `X-Twilio-Signature`. This is safe because port 8000 is
+> not published to the host and Nginx overwrites the header. When loading `TWILIO_AUTH_TOKEN`, the
+> public URL configured in Twilio must match exactly
+> `https://<host>/api/v1/cost-guard/twilio/voice` (see `docs/operational-guide.md` §11.6).
 
-> **`.env` de la raiz (postgres y secretos compartidos del compose)**:
-> `docker-compose.yml` tambien interpola `POSTGRES_USER` / `POSTGRES_PASSWORD` /
-> `POSTGRES_DB` y `COST_GUARD_SHARED_SECRET` desde el `.env` de la RAIZ del repo.
-> Copia `.env.example` a `.env` para fijarlos; si no existe, se usan los defaults
-> (`mesa` / `mesa_local_dev` / `mesa_de_ayuda`). Con el nombre de proyecto fijado a
-> `mesa_local`, un volumen `mesa_local_postgres_data` ya inicializado conserva su
-> password original: ver la nota de volumen en "Primera ejecucion".
+> **Root `.env` (postgres and compose shared secrets)**:
+> `docker-compose.yml` also interpolates `POSTGRES_USER` / `POSTGRES_PASSWORD` /
+> `POSTGRES_DB` and `COST_GUARD_SHARED_SECRET` from the `.env` at the ROOT of the
+> repo. Copy `.env.example` to `.env` to set them; if it does not exist, the
+> defaults are used (`mesa` / `mesa_local_dev` / `mesa_de_ayuda`). With the
+> project name fixed to `mesa_local`, an already-initialized
+> `mesa_local_postgres_data` volume keeps its original password: see the volume
+> note in "First run".
 
-### 3. Generar los certificados TLS
+### 3. Generate the TLS certificates
 
-El proyecto usa un proxy inverso Nginx con TLS 1.3 para el trafico externo.
-Antes de levantar los servicios por primera vez, generar los certificados
-auto-firmados:
+The project uses an Nginx reverse proxy with TLS 1.3 for external traffic.
+Before bringing up the services for the first time, generate the self-signed
+certificates:
 
 **Linux / macOS:**
 ```bash
@@ -238,142 +241,140 @@ bash openssl/generate-certs.sh
 .\openssl\generate-certs.ps1
 ```
 
-Esto crea `openssl/mesa.crt` y `openssl/mesa.key`. Son certificados
-auto-firmados validos por 365 dias. Volver a ejecutar el script para
-regenerarlos cuando expiren (el script es idempotente).
+This creates `openssl/mesa.crt` and `openssl/mesa.key`. They are self-signed
+certificates valid for 365 days. Re-run the script to regenerate them when they
+expire (the script is idempotent).
 
-> **Advertencia del navegador**: por ser un certificado auto-firmado, el
-> navegador mostrara un aviso "Your connection is not private". Es seguro
-> hacer clic en **Advanced → Proceed to localhost** en el entorno de
-> desarrollo local.
+> **Browser warning**: because it is a self-signed certificate, the browser
+> will show a "Your connection is not private" warning. It is safe to click
+> **Advanced → Proceed to localhost** in the local development environment.
 
-### 4. Levantar todos los servicios
+### 4. Bring up all the services
 
 ```bash
 docker compose up -d
 ```
 
-El compose levanta Nginx (puertos 80 y 443 — proxy TLS), PostgreSQL (5433),
-el backend FastAPI y N8N (5678). PostgreSQL y N8N publican SOLO en loopback
-(`127.0.0.1`): no son alcanzables desde la LAN. El backend y el frontend NO
-publican puertos al host: todo el trafico HTTP/HTTPS pasa por Nginx. Las
-migraciones Alembic se aplican automaticamente al iniciar el backend.
+Compose brings up Nginx (ports 80 and 443 — TLS proxy), PostgreSQL (5433),
+the FastAPI backend and N8N (5678). PostgreSQL and N8N publish ONLY on loopback
+(`127.0.0.1`): they are not reachable from the LAN. The backend and frontend do
+NOT publish ports to the host: all HTTP/HTTPS traffic goes through Nginx. The
+Alembic migrations are applied automatically when the backend starts.
 
-Verificar que todos los servicios estan healthy:
+Verify that all services are healthy:
 ```bash
 docker compose ps
 ```
 
-> **Postura de desarrollo opt-in (c-62)**: el `docker compose up -d` por defecto
-> aplica el endurecimiento (puertos en loopback + segmentacion de red). Para el
-> modo de aplicacion de desarrollo (`ENVIRONMENT=development`, logging de consola):
+> **Opt-in development posture (c-62)**: the default `docker compose up -d`
+> applies the hardening (loopback ports + network segmentation). For the
+> development application mode (`ENVIRONMENT=development`, console logging):
 >
 > ```bash
 > docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
 > ```
 >
-> Este override NO re-expone puertos: solo cambia la postura del backend.
+> This override does NOT re-expose ports: it only changes the backend posture.
 
-### 5. Verificar salud del sistema
+### 5. Verify system health
 
 ```bash
-# Backend en funcionamiento (a traves del proxy Nginx en HTTPS)
+# Backend running (through the Nginx proxy over HTTPS)
 curl -k https://localhost/api/v1/health
 
-# Backend conectado a la base de datos
+# Backend connected to the database
 curl -k https://localhost/api/v1/health/db
 ```
 
-Ambas respuestas deben devolver `{"status": "ok"}`.
+Both responses must return `{"status": "ok"}`.
 
-> **Nota**: el flag `-k` (o `--insecure`) es necesario porque el certificado
-> es auto-firmado. En produccion, con un certificado de CA reconocida, no
-> hace falta.
+> **Note**: the `-k` flag (or `--insecure`) is required because the certificate
+> is self-signed. In production, with a certificate from a recognized CA, it is
+> not needed.
 
-### 6. Importar y activar el workflow N8N
+### 6. Import and activate the N8N workflow
 
-1. Abrir `http://localhost:5678`. Al ingresar por primera vez N8N pide crear la cuenta owner (email + contraseña). Son locales a esa instancia: se persisten hasheadas en el volumen `n8n_data` (`/home/node/.n8n/database.sqlite`), no estan en ningun `.env` ni en el repositorio, asi que guardalas en tu gestor de passwords.
-2. Importar `n8n/workflow.json` (**Workflows → Import from file** sobre un workflow vacio, o por CLI).
+1. Open `http://localhost:5678`. On first login N8N asks to create the owner account (email + password). They are local to that instance: they are persisted hashed in the `n8n_data` volume (`/home/node/.n8n/database.sqlite`), they are not in any `.env` nor in the repository, so store them in your password manager.
+2. Import `n8n/workflow.json` (**Workflows → Import from file** over an empty workflow, or via CLI).
 
-   > **Cuidado**: usar "Import from File" sobre un workflow que ya esta abierto DUPLICA los nodos. Importarlo en un workflow vacio o usar la importacion por CLI documentada en `docs/n8n-workflow-guide.md`: `docker exec mesa_local-n8n-1 n8n import:workflow --input=/data/Automatizacion_Mesa_de_Ayuda.json`.
-3. Crear las cuatro credenciales del workflow en N8N y asignarlas a sus nodos (detalle en `docs/n8n-workflow-guide.md`):
-   - **IMAP** (`Mesa de Ayuda - IMAP`): Gmail, `imap.gmail.com:993` SSL, con App Password.
-   - **SMTP** (`Mesa de Ayuda - SMTP`): `smtp.gmail.com:465` SSL, misma App Password; asignarla a los tres nodos `emailSend`.
-   - **Custom Auth** para el nodo `Login operador`: JSON `{"body": {"username": "...", "password": "..."}}` con un usuario existente del backend.
-   - **Header Auth** para el nodo `Llamada telefonica`: nombre `X-N8N-Secret`, valor igual a `N8N_WEBHOOK_SECRET` de `App/Backend/.env`.
+   > **Caution**: using "Import from File" over a workflow that is already open DUPLICATES the nodes. Import it into an empty workflow or use the CLI import documented in `docs/n8n-workflow-guide.md`: `docker exec mesa_local-n8n-1 n8n import:workflow --input=/data/Automatizacion_Mesa_de_Ayuda.json`.
+3. Create the workflow's four credentials in N8N and assign them to their nodes (detail in `docs/n8n-workflow-guide.md`):
+   - **IMAP** (`Mesa de Ayuda - IMAP`): Gmail, `imap.gmail.com:993` SSL, with App Password.
+   - **SMTP** (`Mesa de Ayuda - SMTP`): `smtp.gmail.com:465` SSL, same App Password; assign it to the three `emailSend` nodes.
+   - **Custom Auth** for the `Login operador` node: JSON `{"body": {"username": "...", "password": "..."}}` with an existing backend user.
+   - **Header Auth** for the `Llamada telefonica` node: name `X-N8N-Secret`, value equal to `N8N_WEBHOOK_SECRET` of `App/Backend/.env`.
 
-   Gemini NO se configura en N8N: la clave va en `GEMINI_API_KEY` del backend.
-4. Activar el workflow con el toggle superior derecho
+   Gemini is NOT configured in N8N: the key goes in the backend's `GEMINI_API_KEY`.
+4. Activate the workflow with the toggle in the upper right
 
 ### Frontend
 
-El frontend React se levanta como parte del compose y se accede a traves
-del proxy Nginx en `https://localhost/`. El puerto 3000 no esta publicado
-en el host; todo el trafico pasa por HTTPS.
+The React frontend comes up as part of compose and is accessed through the
+Nginx proxy at `https://localhost/`. Port 3000 is not published to the host;
+all traffic goes over HTTPS.
 
-Para desarrollo con hot reload (opcional, fuera del compose):
+For development with hot reload (optional, outside of compose):
 ```bash
 cd App/Frontend
 npm install
 npm run dev
-# Disponible en http://localhost:3000 (acceso directo, sin TLS)
+# Available at http://localhost:3000 (direct access, without TLS)
 ```
 
 ---
 
-## Especificación Técnica
+## Technical Specification
 
-### Clasificación Automática
-- **Modelo**: Google Gemini 3.6 Flash
-- **Enfoque**: Híbrido (filtrado determinístico + LLM)
-- **Documentación completa**: `docs/parameters_gemini.md` y `docs/anexo_h_prompt_gemini.md`
-- **Prompt exacto**: `docs/prompt_gemini.txt`
-- **Parámetros**: temperature=0.3, top_p=0.9, max_tokens=100, timeout=30s
+### Automatic Classification
+- **Model**: Google Gemini 3.6 Flash
+- **Approach**: Hybrid (deterministic filtering + LLM)
+- **Full documentation**: `docs/parameters_gemini.md` and `docs/anexo_h_prompt_gemini.md`
+- **Exact prompt**: `docs/prompt_gemini.txt`
+- **Parameters**: temperature=0.3, top_p=0.9, max_tokens=100, timeout=30s
 
-### Reproducibilidad
-El sistema puede ser replicado exactamente siguiendo:
+### Reproducibility
+The system can be replicated exactly by following:
 1. Prompt: `docs/prompt_gemini.txt`
-2. Parámetros: `docs/parameters_gemini.md`
+2. Parameters: `docs/parameters_gemini.md`
 3. Workflow: `n8n/workflow.json`
-4. Código: `App/Backend/`
-5. Configuración: `docker-compose.yml`
+4. Code: `App/Backend/`
+5. Configuration: `docker-compose.yml`
 
-**Nota**: El corpus de validación (200 casos etiquetados) se versiona **solo en su versión pseudonimizada**: `data/corpus_evaluacion_pseudonimizado.json` y `data/Corpus Tesis - Hoja 1 (pseudonimizado).csv`. Los originales pre-pseudonimización contienen datos personales (PII) y NUNCA se versionan (Ley 25.326). Con el corpus pseudonimizado presente, la suite de `evaluation/` corre en un clon limpio.
+**Note**: The validation corpus (200 labeled cases) is versioned **only in its pseudonymized version**: `data/corpus_evaluacion_pseudonimizado.json` and `data/Corpus Tesis - Hoja 1 (pseudonimizado).csv`. The pre-pseudonymization originals contain personal data (PII) and are NEVER versioned (Ley 25.326). With the pseudonymized corpus present, the `evaluation/` suite runs in a clean clone.
 
-## Hook anti-secretos (obligatorio al clonar)
+## Anti-secrets hook (required on clone)
 
-El repo incluye un hook pre-commit en `.githooks/pre-commit` que bloquea commits con
-API keys, claves privadas o archivos `.env` (en este proyecto ya se filtró una clave
-real por commitear un `.env`). Activarlo una sola vez después de clonar:
+The repo includes a pre-commit hook in `.githooks/pre-commit` that blocks commits with
+API keys, private keys or `.env` files. Activate it once after cloning:
 
 ```bash
 git config core.hooksPath .githooks
 ```
 
-Las claves reales van **solo** en `.env` (ignorado por git); al repo solo entran
-plantillas `.env.example` con placeholders. Ante un falso positivo, agregar el
-marcador `gitleaks:allow` en esa línea. Si además tenés [gitleaks](https://github.com/gitleaks/gitleaks)
-instalado, el hook lo usa como capa extra de escaneo.
+Real keys go **only** in `.env` (ignored by git); only `.env.example` templates
+with placeholders enter the repo. On a false positive, add the `gitleaks:allow`
+marker on that line. If you also have [gitleaks](https://github.com/gitleaks/gitleaks)
+installed, the hook uses it as an extra scanning layer.
 
-Como respaldo del hook, el job `secret-scan` de CI corre gitleaks sobre el historial
-completo de git (allowlist en `.gitleaks.toml`) y ejecuta el escáner de la memoria de
-Engram (`scripts/security/scan_engram_secrets.py`), que sí descomprime los `.gz`.
+As a backup to the hook, the `secret-scan` CI job runs gitleaks over the full
+git history (allowlist in `.gitleaks.toml`) and runs the Engram memory scanner
+(`scripts/security/scan_engram_secrets.py`), which does decompress the `.gz`.
 
-## Memoria compartida del proyecto (engram)
+## Shared project memory (engram)
 
-El directorio `.engram/` versiona la memoria técnica del proyecto (decisiones, bugs resueltos, convenciones) para que viaje con el código y sea recuperable por cualquier colaborador.
+The `.engram/` directory versions the project's technical memory (decisions, resolved bugs, conventions) so that it travels with the code and can be recovered by any collaborator.
 
 ### Workflow
 
 ```bash
-# Antes de hacer push — exportar la memoria nueva de ESTE proyecto:
+# Before pushing — export the new memory of THIS project:
 engram sync
 git add .engram && git commit -m "chore(engram): sync project memory"
 
-# Después de clonar o hacer pull — importar la memoria al engram local:
+# After cloning or pulling — import the memory into the local engram:
 engram sync --import
 ```
 
-⚠️ **Nunca usar `engram sync --all`**: exportaría la memoria de TODOS los proyectos de la máquina a este repositorio. El comando sin flags filtra automáticamente por este proyecto.
+**Never use `engram sync --all`**: it would export the memory of ALL the machine's projects into this repository. The command without flags filters automatically by this project.
 
-Versión de Engram en uso, defecto conocido del export incremental (watermark global), guarda de integridad en CI y procedimiento de recuperación append-only: ver [`docs/engram-memory.md`](docs/engram-memory.md).
+Engram version in use, known incremental export defect (global watermark), CI integrity guard and append-only recovery procedure: see [`docs/engram-memory.md`](docs/engram-memory.md).
