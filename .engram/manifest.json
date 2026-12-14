@@ -1736,6 +1736,14 @@
       "sessions": 4,
       "memories": 8,
       "prompts": 38
+    },
+    {
+      "id": "c0e9e149",
+      "created_by": "skywalker",
+      "created_at": "2026-12-14T19:36:01Z",
+      "sessions": 0,
+      "memories": 3,
+      "prompts": 2
     }
   ]
 }
