@@ -35,7 +35,7 @@ README = "README.md"
 OPERATIONAL_GUIDE = "docs/operational-guide.md"
 SECURITY_HARDENING = "docs/security-hardening.md"
 
-README_ENV_HEADING = "### 2. Configurar las variables de entorno"
+README_ENV_HEADING = "### 2. Configure the environment variables"
 GUIDE_ENV_HEADING = "### 1.2 Configurar variables de entorno"
 
 # Tokens estables del contrato de reestructuracion.
