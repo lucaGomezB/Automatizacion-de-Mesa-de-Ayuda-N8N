@@ -177,16 +177,22 @@ Cuando una credencial se filtra, seguir los pasos en este orden:
 ### Caso de estudio: filtracion de la clave Google Gemini
 
 - Un archivo `Gestion_Incidentes/.env` con una `GEMINI_API_KEY` real fue
-  commiteado al historial (blob `be1ab368`, commits `3e1aac6` y `db6784a`).
+  commiteado al historial (blob `be1ab368`). La clave se introduce en cuatro
+  commits paralelos de alta (`0d430b5`, `3e1aac6`, `eee5c843`, `db6784a`) y se
+  elimina en dos de baja (`1e77209`, `02e845c`). La duplicidad de hashes es
+  consecuencia de una reescritura previa del historial (`filter-branch` para
+  normalizar la autoria), no de commits de contenido distinto; esa reescritura no
+  purgo la clave, que persiste en los blobs paralelos.
   `Gestion_Incidentes/.env` es una ruta historica (`ruta historica`): tras la
   reestructuracion el modulo vive en `App/Backend/`, por lo que hoy el archivo
   seria `App/Backend/.env`.
 - Google bloqueo la clave por estar expuesta ("leaked").
 - La clave fue **revocada** en Google y su valor fue rotado. El archivo se
-  removio del arbol en `1e77209`.
+  removio del arbol en `1e77209` (y su par reescrito `02e845c`).
 - La alerta de secret scanning numero `1` (`secret_type: google_api_key`) se
   resuelve como `revoked`, porque la clave ya no es valida. No se reescribio el
-  historial de git.
+  historial para purgar la clave (ver politica en el punto 5); la reescritura
+  citada arriba fue por normalizacion de autoria y conservo la clave.
 - La rotacion de los defaults de desarrollo local se formalizo en `9de3a8f`
   (`POSTGRES_PASSWORD` y `N8N_BASIC_AUTH_PASSWORD` parametrizados por entorno,
   sin defaults adivinables) y el destrackeo de archivos de settings locales en
