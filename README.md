@@ -1,4 +1,4 @@
-# Automatizacion-de-Mesa-de-Ayuda-N8N
+# Helpdesk automation with N8N
 
 [![CI](https://github.com/lucaGomezB/Automatizacion-de-Mesa-de-Ayuda-N8N/actions/workflows/ci.yml/badge.svg)](https://github.com/lucaGomezB/Automatizacion-de-Mesa-de-Ayuda-N8N/actions/workflows/ci.yml)
 
